@@ -15,6 +15,32 @@ const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
   if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA") { e.preventDefault(); fn(); }
 };
 
+function PickOrNew({ label, value, options, addLabel, onChange }: {
+  label: string; value: string; options: string[]; addLabel: string; onChange: (v: string) => void;
+}) {
+  const inList = value === "" || options.includes(value);
+  const [adding, setAdding] = useState(!inList);
+  return (
+    <div>
+      <label className="f">{label}</label>
+      {!adding ? (
+        <select className="in" value={value} onChange={e => {
+          if (e.target.value === "__new") { setAdding(true); onChange(""); } else onChange(e.target.value);
+        }}>
+          <option value="">Choose…</option>
+          {options.map(o => <option key={o}>{o}</option>)}
+          <option value="__new">{addLabel}</option>
+        </select>
+      ) : (
+        <div className="flex gap-2">
+          <input className="in" autoFocus value={value} onChange={e => onChange(e.target.value)} placeholder="Type the new name" />
+          <button type="button" className="btn btn-o btn-sm" onClick={() => { setAdding(false); onChange(""); }}>List</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MovementDialog({ mode, item, trigger, triggerClass }: {
   mode: "IN" | "OUT"; item?: ComboItem | null; trigger: React.ReactNode; triggerClass?: string;
 }) {
@@ -136,6 +162,7 @@ export function ItemFormDialog({ item, brands, cats, isAdmin, trigger, triggerCl
   }
   function save() {
     if (!String(f.code).trim() && !String(f.name).trim()) return toast("Give the item a code or a description", "err");
+    if (!String(f.brand).trim() || !String(f.category).trim()) return toast("Pick a brand and a category", "err");
     if (dupHint && !dupOk) { setDupOk(true); return toast("Code already exists. Press save again to keep both lines.", "err"); }
     start(() => run(
       () => upsertItem({ ...f, listPrice: f.listPrice === null || String(f.listPrice) === "" ? null : f.listPrice, discountPct: f.discountPct === null || String(f.discountPct) === "" ? null : f.discountPct }),
@@ -165,10 +192,8 @@ export function ItemFormDialog({ item, brands, cats, isAdmin, trigger, triggerCl
         <div><label className="f">Unit</label><input className="in" value={f.unit} onChange={e => set("unit", e.target.value)} /></div>
         <div className="col-span-2"><label className="f">Description</label>
           <input className="in" value={f.name} onChange={e => set("name", e.target.value)} placeholder="Contactor 9A 220V" /></div>
-        <div><label className="f">Brand</label><input className="in" list="dl-brands" value={f.brand} onChange={e => set("brand", e.target.value)} />
-          <datalist id="dl-brands">{brands.map(b => <option key={b} value={b} />)}</datalist></div>
-        <div><label className="f">Category</label><input className="in" list="dl-cats" value={f.category} onChange={e => set("category", e.target.value)} />
-          <datalist id="dl-cats">{cats.map(c => <option key={c} value={c} />)}</datalist></div>
+        <PickOrNew label="Brand" value={f.brand} options={brands} addLabel="+ New brand…" onChange={v => set("brand", v)} />
+        <PickOrNew label="Category" value={f.category} options={cats} addLabel="+ New category…" onChange={v => set("category", v)} />
         <div><label className="f">Alert me when stock is at</label><input className="in num" type="number" step="any" inputMode="decimal" value={f.minStock} onChange={e => set("minStock", e.target.value)} /></div>
         <div><label className="f">{item?.id ? "Opening qty" : "Quantity now *"}</label><input className="in num" type="number" step="any" inputMode="decimal" value={f.openingQty} onChange={e => set("openingQty", e.target.value)} /></div>
         <div className="col-span-2 hint">After saving, use Add stock / Stock out for daily changes.</div>

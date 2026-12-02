@@ -30,6 +30,14 @@ const Input = z.object({
 export async function applyImport(input: unknown) {
   const user = await assertUser();
   const d = Input.parse(input);
+  const [bl, cl] = await Promise.all([
+    prisma.item.findMany({ select: { brand: true }, distinct: ["brand"] }),
+    prisma.item.findMany({ select: { category: true }, distinct: ["category"] }),
+  ]);
+  const canon = (v: string, list: string[]) =>
+    list.find(x => x.toLowerCase() === v.trim().toLowerCase()) ?? v.trim();
+  d.brand = d.brand ? canon(d.brand, bl.map(x => x.brand)) : "";
+  d.category = d.category ? canon(d.category, cl.map(x => x.category)) : "";
   const existing = await prisma.item.findMany({
     select: { id: true, codeNorm: true, name: true, cost: true, stockCached: true },
   });
@@ -88,8 +96,8 @@ export async function applyImport(input: unknown) {
       const opening = d.mode === "set" ? qty : 0;
       creates.push({
         id, code, codeNorm: cn, name,
-        brand: d.brand || r.brand.trim() || "Other",
-        category: d.category || r.category.trim() || "Uncategorized",
+        brand: d.brand || canon(r.brand || "Other", bl.map(x => x.brand)),
+        category: d.category || canon(r.category || "Uncategorized", cl.map(x => x.category)),
         unit: (r.unit || "PCS").trim() || "PCS",
         cost: new Prisma.Decimal(cost),
         listPrice: num(r.listPrice) != null ? new Prisma.Decimal(num(r.listPrice)!) : null,

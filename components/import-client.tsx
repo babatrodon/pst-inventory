@@ -15,7 +15,8 @@ export function ImportClient({ brands, cats }: { brands: string[]; cats: string[
   const [fname, setFname] = useState("");
   const [brand, setBrand] = useState("");
   const [brandNew, setBrandNew] = useState("");
-  const [cat, setCat] = useState("");
+  const [catSel, setCatSel] = useState("");
+  const [catNew, setCatNew] = useState("");
   const [mode, setMode] = useState<"add" | "set">("add");
   const [busy, setBusy] = useState(false);
   const [pending, start] = useTransition();
@@ -47,7 +48,9 @@ export function ImportClient({ brands, cats }: { brands: string[]; cats: string[
   function go() {
     const b = brand === "__new" ? brandNew.trim() : brand;
     if (brand === "__new" && !b) return toast("Type the new brand name", "err");
-    start(() => applyImport({ rows: rows!, brand: b, category: cat.trim(), mode, fname })
+    const c = catSel === "__new" ? catNew.trim() : catSel;
+    if (catSel === "__new" && !c) return toast("Type the new category name", "err");
+    start(() => applyImport({ rows: rows!, brand: b, category: c, mode, fname })
       .then(res => { toast(`${res.added} new items · ${res.updated} updated`); router.push("/items"); router.refresh(); })
       .catch(e => toast(e.message || "Import failed", "err")));
   }
@@ -92,9 +95,13 @@ export function ImportClient({ brands, cats }: { brands: string[]; cats: string[
               <option value="__new">+ New brand…</option>
             </select>
             {brand === "__new" && <input className="in mt-1.5" placeholder="Type the new brand" value={brandNew} onChange={e => setBrandNew(e.target.value)} />}</div>
-          <div><label className="f">Category (optional)</label>
-            <input className="in" list="imp-cats" placeholder="Keep as in file" value={cat} onChange={e => setCat(e.target.value)} />
-            <datalist id="imp-cats">{cats.map(c => <option key={c} value={c} />)}</datalist></div>
+          <div><label className="f">Category for these items</label>
+            <select className="in" value={catSel} onChange={e => setCatSel(e.target.value)}>
+              <option value="">Keep as in file</option>
+              {cats.map(c => <option key={c}>{c}</option>)}
+              <option value="__new">+ New category…</option>
+            </select>
+            {catSel === "__new" && <input className="in mt-1.5" placeholder="Type the new category" value={catNew} onChange={e => setCatNew(e.target.value)} />}</div>
         </div>
         <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
           <label className="radio"><input type="radio" checked={mode === "add"} onChange={() => setMode("add")} />

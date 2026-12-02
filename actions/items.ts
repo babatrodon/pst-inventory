@@ -27,9 +27,17 @@ const ItemSchema = z.object({
 export async function upsertItem(input: unknown) {
   await assertAdmin();
   const d = ItemSchema.parse(input);
+  const [bl, cl] = await Promise.all([
+    prisma.item.findMany({ select: { brand: true }, distinct: ["brand"] }),
+    prisma.item.findMany({ select: { category: true }, distinct: ["category"] }),
+  ]);
+  const canon = (v: string, list: string[]) =>
+    list.find(x => x.toLowerCase() === v.trim().toLowerCase()) ?? v.trim();
   const data = {
     code: d.code.trim(), codeNorm: normCode(d.code),
-    name: d.name.trim(), brand: d.brand.trim() || "Other", category: d.category.trim() || "Uncategorized",
+    name: d.name.trim(),
+    brand: canon(d.brand || "Other", bl.map(x => x.brand)),
+    category: canon(d.category || "Uncategorized", cl.map(x => x.category)),
     unit: d.unit.trim() || "PCS",
     cost: new Prisma.Decimal(d.cost),
     listPrice: d.listPrice != null ? new Prisma.Decimal(d.listPrice) : null,
