@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+
 import { createPortal } from "react-dom";
 
 export function Modal({ open, onClose, title, children, footer }: {
@@ -7,16 +8,18 @@ export function Modal({ open, onClose, title, children, footer }: {
   children: React.ReactNode; footer?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = "hidden";
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onCloseRef.current(); };
     document.addEventListener("keydown", key);
     const t = setTimeout(() => {
       ref.current?.querySelector<HTMLElement>("input:not([readonly]), select, textarea")?.focus();
     }, 60);
     return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", key); clearTimeout(t); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <div className="ovl" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
