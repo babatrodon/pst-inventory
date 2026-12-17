@@ -20,7 +20,11 @@ export function SettingsClient({ meId, settings, users, dupCount, counts }: {
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [pending, start] = useTransition();
   const act = (fn: () => Promise<unknown>, msg: string) =>
-    start(() => fn().then(() => { toast(msg); router.refresh(); }).catch(e => toast(e.message || "Failed", "err")));
+    start(() => fn().then(r => {
+      const res = r as { ok?: boolean; error?: string } | undefined;
+      if (res && res.ok === false) return toast(res.error || "Failed", "err");
+      toast(msg); router.refresh();
+    }).catch(() => toast("Something went wrong. Try again", "err")));
 
   async function openDups() {
     const g = await scanDups();
@@ -68,14 +72,21 @@ export function SettingsClient({ meId, settings, users, dupCount, counts }: {
           ))}
           <div className="grid grid-cols-2 gap-2.5 border-t pt-3" style={{ borderColor: "var(--line2)" }}>
             <input className="in" placeholder="Name" value={nu.name} onChange={e => setNu({ ...nu, name: e.target.value })} />
-            <input className="in" placeholder="Email" value={nu.email} onChange={e => setNu({ ...nu, email: e.target.value })} />
+            <input className="in" placeholder="Email (optional)" value={nu.email} onChange={e => setNu({ ...nu, email: e.target.value })} />
             <input className="in" placeholder="Password (min 8)" type="password" value={nu.password} onChange={e => setNu({ ...nu, password: e.target.value })} />
             <select className="in" value={nu.role} onChange={e => setNu({ ...nu, role: e.target.value as "staff" | "admin" })}>
               <option value="staff">Staff · records stock</option><option value="admin">Admin · full control</option>
             </select>
             <button className="btn btn-p col-span-2" disabled={pending}
-              onClick={() => act(async () => { await createUser(nu); setNu({ name: "", email: "", password: "", role: "staff" }); }, "User created")}>
+              onClick={() => start(async () => {
+                const r = await createUser(nu);
+                if (!r.ok) return toast(r.error, "err");
+                setNu({ name: "", email: "", password: "", role: "staff" });
+                toast(r.login ? `User created · login: ${r.login}` : "User created");
+                router.refresh();
+              })}>
               + Create user</button>
+            <div className="hint col-span-2">No email? Leave it empty. A login like saadi@pst.local is made from the name, the user signs in with it.</div>
           </div>
         </div></div>
 
